@@ -1,0 +1,38 @@
+{
+  "name": "ingetanime",
+  "version": "1.0.0",
+  "description": "<p align=\"center\">   <picture>     <source       media=\"(prefers-color-scheme: dark)\"       srcset=\"./assets/logo-dark.svg\"     />     <source       media=\"(prefers-color-scheme: light)\"       srcset=\"./assets/logo.svg\"     />     <img       src=\"assets/logo.svg\"       alt=\"IngetAnime Logo\"       width=\"300\"     />   </picture> </p>",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "prepare": "husky"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ahmadsubhand/IngetAnime.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/ahmadsubhand/IngetAnime/issues"
+  },
+  "homepage": "https://github.com/ahmadsubhand/IngetAnime#readme",
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.1"
+  },
+  "lint-staged": {
+    "frontend/**/*.{ts,tsx,js,jsx}": [
+      "npm --prefix frontend run lint -- --fix",
+      "npm --prefix frontend exec -- prettier --write"
+    ],
+    "backend/**/*.ts": [
+      "npm --prefix backend run lint",
+      "npm --prefix backend run format"
+    ]
+  }
+}
