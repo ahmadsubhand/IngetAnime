@@ -18,7 +18,12 @@ import {
   AnimeWithSchedule,
 } from './anime-exploration.model';
 import { ConfigService } from '@nestjs/config';
-import { MalError, AllMalAnime } from '../my-anime-list/my-anime-list.model';
+import {
+  MalError,
+  AllMalAnime,
+  AllJikanAnime,
+  JikanError,
+} from '../my-anime-list/my-anime-list.model';
 import { ModelPaginationService } from '../../common/model-pagination.service';
 import {
   animeInclude,
@@ -40,6 +45,7 @@ dayjs.extend(isSameOrAfter);
 @Injectable()
 export class AnimeExplorationService {
   private CLIENT_ID: string;
+  private JIKAN_URL: string;
 
   constructor(
     private config: ConfigService,
@@ -48,12 +54,23 @@ export class AnimeExplorationService {
     private prisma: PrismaService,
   ) {
     this.CLIENT_ID = this.config.getOrThrow('MAL_CLIENT_ID');
+    this.JIKAN_URL = this.config.getOrThrow('JIKAN_URL');
   }
 
-  requiredParams(params: { limit: number; offset: number; fields: string }) {
+  requiredParams(
+    params: { limit: number; offset: number; fields: string },
+    type: 'jikan' | 'mal' = 'mal',
+  ) {
+    const page = params.offset / params.limit + 1;
     return {
       limit: params.limit.toString(),
-      offset: params.offset.toString(),
+      ...(type === 'jikan'
+        ? {
+            page: page.toString(),
+          }
+        : {
+            offset: params.offset.toString(),
+          }),
       fields: `${this.mal.MIN_FIELDS}${params.fields}`,
     };
   }
@@ -64,11 +81,11 @@ export class AnimeExplorationService {
   ): Promise<AllAnimeWithMal> {
     const accessToken = await this.mal.getMalConnection(userId);
     const endpoint = '/anime';
-    const url = `https://api.myanimelist.net/v2${endpoint}`;
+    const url = `${this.JIKAN_URL}${endpoint}`;
     const params = new URLSearchParams({
-      nsfw: 'true',
+      sfw: 'true',
       q: data.q,
-      ...this.requiredParams(data),
+      ...this.requiredParams(data, 'jikan'),
     });
 
     const response = await fetch(`${url}?${params.toString()}`, {
@@ -79,15 +96,17 @@ export class AnimeExplorationService {
           : { 'X-MAL-CLIENT-ID': this.CLIENT_ID }),
       },
     });
-    const animeFromMal = (await response.json()) as AllMalAnime | MalError;
-    if ('error' in animeFromMal) {
+    const animeFromJikan = (await response.json()) as
+      AllJikanAnime | JikanError;
+    if ('error' in animeFromJikan) {
       throw new BadRequestException(
-        animeFromMal.hint || animeFromMal.message || animeFromMal.error,
+        animeFromJikan.message || animeFromJikan.error || animeFromJikan.status,
       );
     }
 
+    const jikanToMalAnime = this.mal.convertAllJikanToMalAnime(animeFromJikan);
     const animeList = await this.mal.insertAnimePlatformsToAnime(
-      animeFromMal.data,
+      jikanToMalAnime.data,
       userId,
     );
 
@@ -98,8 +117,8 @@ export class AnimeExplorationService {
       })),
       ...this.modelPagination.getServerPageLink(
         endpoint,
-        animeFromMal.paging?.prev,
-        animeFromMal.paging?.next,
+        jikanToMalAnime.paging?.prev,
+        jikanToMalAnime.paging?.next,
       ),
     };
   }
@@ -156,12 +175,13 @@ export class AnimeExplorationService {
     userId?: number,
   ): Promise<AllAnimeWithMal> {
     const accessToken = await this.mal.getMalConnection(userId);
-    const endpoint = `/anime/season/${param.year}/${param.season}`;
-    const url = `https://api.myanimelist.net/v2${endpoint}`;
+    const endpoint = `/seasons/${param.year}/${param.season}`;
+    const url = `${this.JIKAN_URL}${endpoint}`;
     const params = new URLSearchParams({
-      nsfw: 'true',
+      sfw: 'true',
+      // continuing: 'true',
       ...(data.sort && { sort: data.sort }),
-      ...this.requiredParams(data),
+      ...this.requiredParams(data, 'jikan'),
     });
 
     const response = await fetch(`${url}?${params.toString()}`, {
@@ -172,15 +192,17 @@ export class AnimeExplorationService {
           : { 'X-MAL-CLIENT-ID': this.CLIENT_ID }),
       },
     });
-    const animeFromMal = (await response.json()) as AllMalAnime | MalError;
-    if ('error' in animeFromMal) {
+    const animeFromJikan = (await response.json()) as
+      AllJikanAnime | JikanError;
+    if ('error' in animeFromJikan) {
       throw new BadRequestException(
-        animeFromMal.hint || animeFromMal.message || animeFromMal.error,
+        animeFromJikan.message || animeFromJikan.error || animeFromJikan.status,
       );
     }
 
+    const jikanToMalAnime = this.mal.convertAllJikanToMalAnime(animeFromJikan);
     const animeList = await this.mal.insertAnimePlatformsToAnime(
-      animeFromMal.data,
+      jikanToMalAnime.data,
       userId,
     );
 
@@ -191,8 +213,8 @@ export class AnimeExplorationService {
       })),
       ...this.modelPagination.getServerPageLink(
         endpoint,
-        animeFromMal.paging?.prev,
-        animeFromMal.paging?.next,
+        jikanToMalAnime.paging?.prev,
+        jikanToMalAnime.paging?.next,
       ),
     };
   }

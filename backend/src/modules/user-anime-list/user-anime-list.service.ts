@@ -43,9 +43,7 @@ export class UserAnimeListService {
     userId: number,
     animeId: number,
     data:
-      | CreateUserAnimeList
-      | UpdateUserAnimeList
-      | CreateOrUpdateUserAnimeList,
+      CreateUserAnimeList | UpdateUserAnimeList | CreateOrUpdateUserAnimeList,
   ) {
     const anime = await this.prisma.anime.findUnique({
       where: {

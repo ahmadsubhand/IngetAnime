@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import path from 'path';
 
 const apiUrl = new URL(process.env.NEXT_PUBLIC_API_BASE_URL!);
 
@@ -22,6 +23,9 @@ const nextConfig: NextConfig = {
         pathname: '/**',
       },
     ],
+  },
+  turbopack: {
+    root: path.join(__dirname),
   },
 };
 

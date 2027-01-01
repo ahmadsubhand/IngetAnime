@@ -16,6 +16,12 @@ import {
   AllMalAnime,
   AllMalStatus,
   MalAnime,
+  JikanAnime,
+  JikanBroadcast,
+  Broadcast,
+  Genre,
+  StartSeason,
+  AllJikanAnime,
 } from './my-anime-list.model';
 import { PrismaService } from '../../common/prisma.service';
 import { ImportAnimeListFromMal } from '../user/user.validation';
@@ -26,6 +32,7 @@ import {
   UserAnimeList as UserAnimeListPrisma,
   Platform as PlatformPrisma,
   Link as LinkPrisma,
+  AnimeStatus,
 } from '../../generated/prisma/client';
 import { animeInclude, dateToISOString } from '../../utils/model-formatter';
 import { GetAuthUrl } from '../auth/auth.validation';
@@ -528,5 +535,156 @@ export class MyAnimeListService {
     }
 
     return animeFromMal;
+  }
+
+  mapJikanMediaType(
+    type?: JikanAnime['type'],
+  ): MalAnime['media_type'] | undefined {
+    switch (type) {
+      case 'TV':
+      case 'TV Special':
+        return 'tv';
+      case 'Movie':
+        return 'movie';
+      case 'OVA':
+        return 'ova';
+      case 'ONA':
+        return 'ona';
+      case 'Special':
+        return 'special';
+      case 'Music':
+      case 'CM':
+      case 'PV':
+      default:
+        return undefined;
+    }
+  }
+
+  mapJikanStatus(status?: JikanAnime['status']): AnimeStatus | undefined {
+    switch (status) {
+      case 'Finished Airing':
+        return 'finished_airing';
+      case 'Currently Airing':
+        return 'currently_airing';
+      case 'Not yet aired':
+        return 'not_yet_aired';
+      default:
+        return undefined;
+    }
+  }
+
+  mapJikanNsfw(rating?: JikanAnime['rating']): MalAnime['nsfw'] | undefined {
+    if (!rating) return undefined;
+    if (rating.startsWith('Rx')) return 'black';
+    if (rating.startsWith('R+') || rating.startsWith('R -')) return 'gray';
+    return 'white';
+  }
+
+  formatAiredDate(dateStr?: string | null): string | undefined {
+    if (!dateStr) return undefined;
+    const parsed = dayjs(dateStr);
+    return parsed.isValid() ? parsed.format('YYYY-MM-DD') : undefined;
+  }
+
+  parseDurationToSeconds(duration?: string | null): number | undefined {
+    if (!duration) return undefined;
+    const hoursMatch = duration.match(/(\d+)\s*hr/);
+    const minsMatch = duration.match(/(\d+)\s*min/);
+    const hours = hoursMatch ? Number(hoursMatch[1]) : 0;
+    const mins = minsMatch ? Number(minsMatch[1]) : 0;
+    if (!hours && !mins) return undefined;
+    return hours * 3600 + mins * 60;
+  }
+
+  mapJikanBroadcast(broadcast?: JikanBroadcast): Broadcast | undefined {
+    if (!broadcast) return undefined;
+    const day = broadcast.day ? broadcast.day.toLowerCase() : undefined;
+    const time = broadcast.time ?? undefined;
+
+    if (!day && !time) return undefined;
+    return {
+      day_of_the_week: day ?? '',
+      start_time: time ?? '',
+    };
+  }
+
+  jikanAnimeToMalAnime(jikan: JikanAnime): MalAnime {
+    const genres: Genre[] | undefined = jikan.genres?.map((g) => ({
+      id: g.mal_id,
+      name: g.name,
+    }));
+
+    const broadcast = this.mapJikanBroadcast(jikan.broadcast);
+    const averageEpisodeDuration = this.parseDurationToSeconds(jikan.duration);
+
+    const startSeason: StartSeason | undefined =
+      jikan.season && typeof jikan.year === 'number'
+        ? { year: jikan.year, season: jikan.season }
+        : undefined;
+
+    const mediumImage = jikan.images.jpg.image_url ?? '';
+    const largeImage =
+      jikan.images.jpg.large_image_url ?? jikan.images.jpg.image_url ?? '';
+
+    return {
+      id: jikan.mal_id,
+      title: jikan.title,
+      main_picture: {
+        medium: mediumImage,
+        large: largeImage,
+      },
+      alternative_titles: {
+        synonyms: jikan.title_synonyms ?? [],
+        ...(jikan.title_english ? { en: jikan.title_english } : {}),
+        ...(jikan.title_japanese ? { ja: jikan.title_japanese } : {}),
+      },
+      start_date: this.formatAiredDate(jikan.aired?.from),
+      end_date: this.formatAiredDate(jikan.aired?.to),
+      synopsis: jikan.synopsis ?? undefined,
+      mean: jikan.score ?? undefined,
+      rank: jikan.rank ?? undefined,
+      popularity: jikan.popularity ?? undefined,
+      num_list_users: jikan.members ?? undefined,
+      num_scoring_users: jikan.scored_by ?? undefined,
+      nsfw: this.mapJikanNsfw(jikan.rating),
+      media_type: this.mapJikanMediaType(jikan.type),
+      status: this.mapJikanStatus(jikan.status),
+      genres,
+      num_episodes: jikan.episodes ?? undefined,
+      start_season: startSeason,
+      ...(broadcast ? { broadcast } : {}),
+      source: jikan.source ?? undefined,
+      average_episode_duration: averageEpisodeDuration,
+      rating: jikan.rating ?? undefined,
+      background: jikan.background ?? undefined,
+    };
+  }
+
+  convertAllJikanToMalAnime(jikanResponse: AllJikanAnime): AllMalAnime {
+    const { current_page, has_next_page, items } = jikanResponse.pagination;
+    const limit = items?.per_page;
+
+    const buildQuery = (page: number) => {
+      if (!limit || limit <= 0) return undefined;
+      const offset = (page - 1) * limit;
+      return `?limit=${limit}&offset=${offset}`;
+    };
+
+    const prev = current_page > 1 ? buildQuery(current_page - 1) : undefined;
+    const next = has_next_page ? buildQuery(current_page + 1) : undefined;
+
+    return {
+      data: jikanResponse.data.map((item) => ({
+        node: this.jikanAnimeToMalAnime(item),
+      })),
+      ...(prev || next
+        ? {
+            paging: {
+              ...(prev ? { prev } : {}),
+              ...(next ? { next } : {}),
+            },
+          }
+        : {}),
+    };
   }
 }

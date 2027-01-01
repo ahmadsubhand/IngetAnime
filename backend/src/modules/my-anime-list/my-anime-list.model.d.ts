@@ -25,6 +25,14 @@ interface MalError {
   hint?: string;
 }
 
+interface JikanError {
+  status: number;
+  type: string;
+  message: string;
+  error: string;
+  report_url: string;
+}
+
 // MAL Anime
 
 interface Picture {
@@ -104,6 +112,137 @@ interface AllMalAnime {
     prev?: string;
     next?: string;
   };
+}
+
+interface JikanImageFormat {
+  image_url: string | null;
+  small_image_url: string | null;
+  large_image_url: string | null;
+}
+
+interface JikanImages {
+  jpg: JikanImageFormat;
+  webp: JikanImageFormat;
+}
+
+interface JikanTrailer {
+  youtube_id: string | null;
+  url: string | null;
+  embed_url: string | null;
+}
+
+interface JikanTitle {
+  type: string;
+  title: string;
+}
+
+interface JikanAiredDate {
+  day: number | null;
+  month: number | null;
+  year: number | null;
+}
+
+interface JikanAired {
+  from: string | null;
+  to: string | null;
+  prop: {
+    from: JikanAiredDate;
+    to: JikanAiredDate;
+    string: string | null;
+  };
+}
+
+interface JikanBroadcast {
+  day: string | null;
+  time: string | null;
+  timezone: string | null;
+  string: string | null;
+}
+
+interface JikanEntity {
+  mal_id: number;
+  type: string;
+  name: string;
+  url: string;
+}
+
+type JikanAnimeType =
+  | 'TV'
+  | 'OVA'
+  | 'Movie'
+  | 'Special'
+  | 'ONA'
+  | 'Music'
+  | 'CM'
+  | 'PV'
+  | 'TV Special';
+
+type JikanAnimeStatus =
+  'Finished Airing' | 'Currently Airing' | 'Not yet aired';
+
+type JikanAnimeRating =
+  | 'G - All Ages'
+  | 'PG - Children'
+  | 'PG-13 - Teens 13 or older'
+  | 'R - 17+ (violence & profanity)'
+  | 'R+ - Mild Nudity'
+  | 'Rx - Hentai';
+
+type JikanSeason = 'summer' | 'winter' | 'spring' | 'fall';
+
+interface JikanAnime {
+  mal_id: number;
+  url: string;
+  images: JikanImages;
+  trailer?: JikanTrailer;
+  approved: boolean;
+  titles: JikanTitle[];
+  title: string;
+  title_english?: string | null;
+  title_japanese?: string | null;
+  title_synonyms: string[];
+  type?: JikanAnimeType | null;
+  source?: string | null;
+  episodes?: number | null;
+  status?: JikanAnimeStatus | null;
+  airing: boolean;
+  aired: JikanAired;
+  duration?: string | null;
+  rating?: JikanAnimeRating | null;
+  score?: number | null;
+  scored_by?: number | null;
+  rank?: number | null;
+  popularity?: number | null;
+  members?: number | null;
+  favorites?: number | null;
+  synopsis?: string | null;
+  background?: string | null;
+  season?: JikanSeason | null;
+  year?: number | null;
+  broadcast?: JikanBroadcast;
+  producers?: JikanEntity[];
+  licensors?: JikanEntity[];
+  studios?: JikanEntity[];
+  genres?: JikanEntity[];
+  explicit_genres?: JikanEntity[];
+  themes?: JikanEntity[];
+  demographics?: JikanEntity[];
+}
+
+interface JikanPagination {
+  last_visible_page: number;
+  has_next_page: boolean;
+  current_page: number;
+  items: {
+    count: number;
+    total: number;
+    per_page: number;
+  };
+}
+
+interface AllJikanAnime {
+  data: JikanAnime[];
+  pagination: JikanPagination;
 }
 
 interface MalStatusRequest {

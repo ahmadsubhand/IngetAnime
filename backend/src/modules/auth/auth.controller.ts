@@ -102,8 +102,7 @@ export class AuthController {
     }
 
     const cookieState = req.cookies?.[this.STATE_COOKIE_NAME] as
-      | string
-      | undefined;
+      string | undefined;
     if (stateObject.state !== cookieState) {
       throw new BadRequestException('Invalid state');
     }
