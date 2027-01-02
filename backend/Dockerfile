@@ -29,7 +29,8 @@ WORKDIR /app
 # Install PM2 process manager
 RUN npm install --global pm2 \
     && apk add --no-cache dumb-init \
-    && chown node:node /app
+    && mkdir -p /app/uploads \
+    && chown -R node:node /app /app/uploads
 
 # Copy production dependencies and compiled application
 COPY --from=builder --chown=node:node /app/node_modules ./node_modules
@@ -37,6 +38,8 @@ COPY --from=builder --chown=node:node /app/dist ./dist
 COPY --from=builder --chown=node:node /app/package.json ./package.json
 COPY --from=builder --chown=node:node /app/prisma ./prisma
 COPY --from=builder --chown=node:node /app/prisma.config.ts ./prisma.config.ts
+COPY --from=builder --chown=node:node /app/templates ./templates
+COPY --from=builder --chown=node:node /app/views ./views
 COPY --chown=node:node ecosystem.config.cjs ./
 
 # Run as non-root user

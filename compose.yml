@@ -1,23 +1,68 @@
+name: ingetanime
 services:
+  db:
+    image: postgres:18
+    container_name: ingetanime-db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - ingetanime_db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      default:
+  
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: ingetanime-api
+    container_name: ingetanime-backend
     restart: unless-stopped
-    env_file:
-      - ./backend/.env
-    networks:
-      - proxy_network
-      - db_network
+    environment:
+      - PORT=4000
+      - NODE_ENV=production
+      - CLIENT_URL=${CLIENT_URL}
+      - JIKAN_URL=http://jikan-api-jikan_rest-1:8080/v4
+      - CSRF_SECRET=${CSRF_SECRET}
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@ingetanime-db:5432/${POSTGRES_DB}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_EXPIRATION=${JWT_EXPIRATION}
+      - MAILER_USER=${MAILER_USER}
+      - MAILER_PASSWORD=${MAILER_PASSWORD}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+      - MAL_CLIENT_ID=${MAL_CLIENT_ID}
+      - MAL_CLIENT_SECRET=${MAL_CLIENT_SECRET}
+    ports:
+      - "127.0.0.1:4000:4000"
     volumes:
-      - ./backend/uploads:/app/uploads:Z
-  
-  # frontend deployed on different platform
-  # postgresql on different container
+      - ingetanime_uploads_data:/app/uploads
+    networks:
+      default:
+      jikan-api_jikan_network:
+      proxy_network:
+    depends_on:
+      db:
+        condition: service_healthy
 
 networks:
+  default:
+  jikan-api_jikan_network:
+    external: true
   proxy_network:
     external: true
-  db_network:
-    external: true
+
+volumes:
+  ingetanime_db_data:
+    name: "ingetanime_db_data"
+  ingetanime_uploads_data:
+    name: "ingetanime_uploads_data"
+  

@@ -37,7 +37,7 @@ services:
     env_file:
       - ./docker/config/.env.compose
     ports:
-      - '8080:8080/tcp'
+      - '127.0.0.1:8080:8080/tcp'
     hostname: jikan-rest-api
     healthcheck:
       test: [ 'CMD-SHELL', 'wget --spider -q "http://127.0.0.1:2114/health?plugin=http"' ]
@@ -58,7 +58,7 @@ services:
     volumes:
       - mongo-data:/data/db
       - ./docker/mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
-    ports:
+    expose:
       - 27017/tcp
     command: "--wiredTigerCacheSizeGB ${MONGO_CACHE_SIZE_GB:-1.0}"
     networks:
@@ -91,7 +91,7 @@ services:
       - redis-server --requirepass "$$(cat /run/secrets/redis_password)"
     volumes:
       - redis-data:/data:rw
-    ports:
+    expose:
       - '6379/tcp'
     healthcheck:
       test: [ 'CMD-SHELL', 'redis-cli -a "$$(cat /run/secrets/redis_password)" ping | grep -q PONG' ]
@@ -114,5 +114,5 @@ services:
         condition: none
     volumes:
       - typesense-data:/data
-    ports:
+    expose:
       - "8108/tcp"
